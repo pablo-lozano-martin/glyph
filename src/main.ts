@@ -20,6 +20,7 @@ const save = find<HTMLButtonElement>('#save'), dice = find<HTMLButtonElement>('#
 const still = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer: coarse)');
 
 // ---- state, kept in the address so that a link brings the same piece back
+const PROMPT = 'write here';
 function linked() {
   const saved = new URLSearchParams(location.hash.slice(1));
   const point = (name: string, x: number, y: number): [number, number] => {
@@ -27,7 +28,7 @@ function linked() {
     return p.length === 2 && p.every(Number.isFinite) ? [p[0], p[1]] : [x, y];
   };
   // Never half an emoji.
-  return { written: (saved.get('t') ?? 'glyph').slice(0, field.maxLength).replace(/[\uD800-\uDBFF]$/, ''), f: point('f', 0, 0), c: point('c', .05, -.02) };
+  return { written: (saved.get('t') ?? PROMPT).slice(0, field.maxLength).replace(/[\uD800-\uDBFF]$/, ''), f: point('f', -.2, .3), c: point('c', .32, .32) };
 }
 const start = linked();
 const form = new Pad(find('#form'), start.f, change), colour = new Pad(find('#look'), start.c, change);
@@ -39,6 +40,8 @@ function write(value: string): void {
   save.disabled = !text.settled.length;
 }
 write(start.written);
+/** Nobody has written yet: the whole text is selected, so the first key takes its place. */
+let untouched = start.written === PROMPT;
 // Another link opened in the same tab, or the way back to this one.
 addEventListener('hashchange', () => {
   const { written, f, c } = linked();
@@ -165,6 +168,8 @@ hush.addEventListener('click', e => {
   back(e);
 });
 
+const entrance = () => arrival(text.lasting.filter(l => l.ch !== ' ').length);
+
 /** Puts the piece at rest on its grid and picks the letters that fade in it. */
 function settle(dt: number, quiet: boolean): boolean {
   const { compose, aside, fade } = dresser.now, moving = grid.step(line => flow.rest(text.lasting, compose, line), manner.style, aside, dt, quiet);
@@ -187,7 +192,7 @@ function tick(now: number): void {
   const moving = [form.step(dt, quiet), colour.step(dt, quiet), text.step(dt, quiet), dresser.step(colour.x.value, colour.y.value, dt, quiet, { fades: fades(text.lasting), sunny: flow.sunny, fading: fading.size > 0, count: text.lasting.filter(l => l.ch !== ' ').length }), dye.step(colour.x.value, colour.y.value, dt, quiet),
     manner.step(text.letters, form.x.value, form.y.value, dt, quiet), flow.step(text.letters, dresser.now.compose, dt, quiet), settle(dt, quiet), ...[caret.x, caret.y, caret.h].map(s => s.step(dt))].some(Boolean);
   paint(now);
-  if (opening) { opening = false; if (!quiet) sound.open(arrival(text.lasting.filter(l => l.ch !== ' ').length)); }
+  if (opening) { opening = false; if (!quiet) sound.open(entrance()); }
   const heard = score.step([form.x.value, form.y.value], [colour.x.value, colour.y.value], scene!.marks, dt);
   sound.play(heard.bubbles, moving ? heard.air : 0);
   // The caret breathes on an empty page, and otherwise only moves when it fades. Until then there is nothing to draw.
@@ -203,6 +208,7 @@ field.addEventListener('input', () => {
   write(plain);
   if (plain !== value) field.setSelectionRange(at, at);
   sound.play([key(text.lasting.length >= was, at / field.maxLength)]);
+  untouched = false;
   touchCaret();
   change();
 });
@@ -215,6 +221,7 @@ field.addEventListener('blur', wake);
 document.addEventListener('selectionchange', () => { if (document.activeElement === field) touchCaret(); });
 // A click puts the caret beside the nearest letter, not where the unseen text happens to be.
 field.addEventListener('click', e => {
+  if (untouched) return void setTimeout(() => field.select()); // Chrome drops the selection just after a click on it
   if (!scene || field.selectionStart !== field.selectionEnd) return;
   const x = (e.clientX - block.x) / block.w, y = (e.clientY - block.y) / block.w;
   let best = Infinity, at = field.value.length;
@@ -228,6 +235,17 @@ field.addEventListener('click', e => {
   }
   field.setSelectionRange(at, at);
   touchCaret();
+});
+// When the page could not be heard as it opened, the letters come in again with the first click on the piece. After anything else it is late.
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, ({ target }) => {
+  if (e === 'keydown' || target !== field) sound.blocked = false;
+}, { capture: true });
+field.addEventListener('click', () => {
+  if (!sound.blocked) return;
+  text.set(''); text.set(field.value);
+  sound.open(entrance());
+  sound.blocked = false;
+  wake();
 });
 // Typing works wherever the focus is.
 addEventListener('keydown', e => {
@@ -247,4 +265,4 @@ watch();
 // The browser took a canvas away and gives it back blank.
 for (const c of document.querySelectorAll('canvas')) c.addEventListener('contextrestored', () => { c.width = 0; measure(); });
 measure();
-if (!touch.matches) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
+if (!touch.matches) { field.focus(); field.setSelectionRange(untouched ? 0 : field.value.length, field.value.length); }

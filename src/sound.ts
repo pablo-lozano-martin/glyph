@@ -69,6 +69,7 @@ export class Sound {
   private air = 0;
   private rest = 0;
   private on: boolean;
+  blocked = false;
 
   constructor(on: boolean) {
     this.on = on;
@@ -84,11 +85,12 @@ export class Sound {
     if (on) { this.wake(); this.play([key(true, .5)]); }
   }
 
-  /** Plays as the page opens, where the browser lets a page be heard before it is touched. Otherwise never: late, it would match nothing. */
+  /** Plays as the page opens. Most browsers do not let a page be heard before it is touched, and then `blocked` stays true. */
   open(bubbles: readonly Bubble[]): void {
     this.wake();
     const from = performance.now();
-    this.ctx?.resume().then(() => { if (performance.now() - from < 250) this.play(bubbles); }, () => {});
+    this.blocked = this.on;
+    this.ctx?.resume().then(() => { if (performance.now() - from < 250) { this.blocked = false; this.play(bubbles); } }, () => {});
   }
 
   play(bubbles: readonly Bubble[], air = 0): void {
