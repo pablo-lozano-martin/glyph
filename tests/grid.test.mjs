@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beside } from '../src/aside.ts';
-import { Grid } from '../src/grid.ts';
+import { Grid, grain } from '../src/grid.ts';
 import { Flow } from '../src/layout.ts';
 import { Dresser, LOOKS } from '../src/look.ts';
 import { fades, fading } from '../src/magic.ts';
-import { ANCHORS, styleAt } from '../src/style.ts';
+import { shape } from '../src/letters.ts';
+import { ANCHORS, Manner, styleAt } from '../src/style.ts';
 
 const EPS = 1e-6;
 const TEXTS = ['PABLO', 'GLYPH', 'OVER THE MOON', 'JAZZ', 'A', 'OK', 'TYPOGRAPHY', 'NIGHT BUS', 'VOLCÁN', '2027', 'ILLICIT', 'ANNA', 'BOB', 'LULLABY', 'EXTRAORDINARY', 'WHY NOT?', 'SPHINX OF QUARTZ', 'MMM', 'KIDS EAT ZINC'];
@@ -104,5 +105,27 @@ test('the piece moves to its grid without a jump', () => {
     const plain = flow.scene(items, dresser.now.compose, grid.line).cells, added = grid.lay({ cells: plain }).cells.map((c, k) => [c.id, c.x - plain[k].x, c.y - plain[k].y]);
     if (before) for (const [id, x, y] of added) { const b = before.find(a => a[0] === id); assert.ok(Math.abs(x - b[1]) + Math.abs(y - b[2]) < .03, `letter ${id} at frame ${i}`); }
     before = added;
+  }
+});
+
+test('a piece at rest is of one family, and stems that stand on one another are as thick', () => {
+  const near = (_, to) => to, stem = (c, manner, gap, unit) => {
+    const [{ strokes }] = shape(c.ch, c.w, c.h, { ...manner.of(c.id), moons: 0, eyes: 0 }, { gap, unit, fine: 1e-3, square: true, fit: c.fit, near });
+    return Math.max(...strokes.flatMap(s => s.widths.filter((v, i) => s.points[i + 1] && Math.abs(s.points[i][0] - v / 2) < EPS && Math.abs(s.points[i + 1][0] - v / 2) < EPS)));
+  };
+  // The first is a border between two families, where H was of one and L of the other.
+  for (const at of [{ x: 0, y: .49 }, ...ANCHORS.filter(a => a.form.open && !a.form.heft)]) {
+    const items = letters('HOLA'), flow = new Flow(), dresser = new Dresser(), grid = new Grid(), manner = new Manner();
+    manner.step(items, at.x, at.y, 0, true);
+    for (const k of ['weight', 'bar', 'stem']) assert.equal(new Set(items.map(l => manner.of(l.id)[k])).size, 1, k);
+    for (let i = 0; i < 2; i++) {
+      dresser.step(.61, -.49, 0, true, { fades: false, sunny: false, fading: false, count: 4 });
+      flow.step(items, dresser.now.compose, 0, true);
+      grid.step(line => flow.rest(items, dresser.now.compose, line), manner.style, dresser.now.aside, 0, true);
+    }
+    const { cells } = grid.lay(flow.scene(items, dresser.now.compose, grid.line)), unit = grain(cells), [h, , l] = cells;
+    assert.ok(Math.abs(h.x - l.x) < EPS && l.y > h.y, 'H stands on L');
+    const [a, b] = [h, l].map(c => stem(c, manner, grid.line, unit));
+    assert.ok(Math.abs(a / b - 1) < .01, `${at.name}: ${a} ${b}`);
   }
 });

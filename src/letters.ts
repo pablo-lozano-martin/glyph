@@ -56,6 +56,7 @@ export interface Metrics {
 
 export interface Context {
   gap: number; unit: number; fine: number; hole?: Rect;
+  /** Share of its stems and of its bars that a letter keeps, to match the others of its height. */ fit?: readonly [stem: number, bar: number];
   /** Motifs are square, or on their way. */ square: boolean;
   /** Something the letter has or has not depending on its size: gives back how far it is on its way to `to`, which is where it rests. */
   near: (key: string, to: number) => number;
@@ -78,6 +79,15 @@ export const lap = (s: Style, h: number, unit: number, stem: number, foot: numbe
   return [lerp(stem, min(stem, T * s.stem), light), lerp(foot, min(foot, T * s.bar * 1.15), light)];
 };
 
+/** Letters with other than two stems and three bars side by side. */
+const COUNT: Record<string, readonly [stems: number, bars: number]> = {
+  B: [2, 4], C: [2, 2], D: [2, 2], J: [2, 2], K: [2, 4], L: [2, 2], M: [3, 2], N: [3, 2.4], O: [2, 2], Q: [2, 2], R: [2, 4], T: [2, 2], U: [2, 2.4], V: [2, 2.4], W: [3, 2], X: [2, 4],
+  0: [2, 2], 1: [1, 4], 3: [2, 4], 7: [2, 2], 8: [2, 4], '&': [2, 4],
+};
+const STEMS = .76, BARS = .78;
+/** The thickest stem and bar that fit in a letter `w` wide and `h` tall. */
+export const room = (ch: string, w: number, h: number): [stem: number, bar: number] => { const [n, b] = COUNT[ch] ?? [2, 3]; return [w * STEMS / n, h * BARS / b]; };
+
 class Pen {
   readonly strokes: Stroke[] = [];
   readonly discs: Disc[] = [];
@@ -95,25 +105,25 @@ class Pen {
   constructor(w: number, h: number, s: Style, cx: Context) {
     this.w = w; this.h = h; this.s = s; this.cx = cx;
     const unit = sqrt(h * cx.unit), gap = min(cx.gap, w * .16, h * .1);
-    const T = s.weight * unit;
+    const T = s.weight * unit, [stem, bar] = cx.fit ?? [1, 1];
     this.m = { unit, gap, w, h, fine: cx.fine, seam: s.seam };
     this.open = s.open;
     this.waist = clamp(s.waist, -1, 1);
-    this.bar = T * s.bar;
-    this.stem = T * s.stem;
+    this.bar = T * s.bar * bar;
+    this.stem = T * s.stem * stem;
   }
 
   /** Width of one of `n` stems and `b` bars side by side. */
   grid(n: number, b: number): [number, number] {
     const { w, h, m } = this;
-    const stem = this.fit((w - (n - 1) * m.gap) / n, min(this.stem * lerp(1, .85, clamp(n - 2)), w * .72 / n));
-    const bar = this.fit((h - (b - 1) * m.gap) / b, min(this.bar * lerp(1, .85, clamp(b - 3)), h * .78 / b));
+    const stem = this.fit((w - (n - 1) * m.gap) / n, min(this.stem, w * STEMS / n));
+    const bar = this.fit((h - (b - 1) * m.gap) / b, min(this.bar, h * BARS / b));
     return [stem, bar];
   }
   /** A single stem that takes `f` of the cell when solid. */
-  one(f: number, w = this.w) { return this.heavy(this.fit(f * w, min(this.stem * 1.05, w * .36)), w); }
+  one(f: number, w = this.w) { return this.heavy(lerp(f * w, min(this.stem, w * STEMS / 2), this.open), w); }
   /** The far side of a bowl. */
-  side(f = .31) { return this.fit(f * this.w, min(this.stem, this.w * .33)); }
+  side(f = .31) { return lerp(f * this.w, min(this.stem, this.w * STEMS / 2), this.open); }
   /** The first stem and the last one, and the opening between them. In styles of extreme contrast one of them is massive. */
   pair(v: number): [number, number] {
     const big = this.heavy(v), p = lerp(big, v, this.s.far), q = lerp(v, big, this.s.far), more = this.close(this.w - p - q) / (p + q);
@@ -121,7 +131,7 @@ class Pen {
   }
   /** The same for a stem and the far side of its bowl. */
   bowl(f: number, g = .31): [number, number] {
-    const v = this.fit(f * this.w, min(this.stem * 1.05, this.w * .36)), a = this.side(g), p = lerp(this.heavy(v), v, this.s.far), q = lerp(a, this.heavy(a), this.s.far);
+    const v = lerp(f * this.w, min(this.stem, this.w * STEMS / 2), this.open), a = this.side(g), p = lerp(this.heavy(v), v, this.s.far), q = lerp(a, this.heavy(a), this.s.far);
     return [p + this.close(this.w - p - q), q];
   }
   /** Three stems. A repeated letter leans on its first one. */
@@ -166,7 +176,7 @@ class Pen {
 
   /** Size of the bite taken out of a solid L, J, T, F, 7. */
   bite(w = this.w) { return lerp(.46, .62, this.s.moons) * min(w, this.h); }
-  leg(solid: number, w = this.w) { return this.heavy(this.fit(clamp(w - this.bite(w), w * .4, w * solid), min(this.stem, w * .4)), w); }
+  leg(solid: number, w = this.w) { return this.heavy(this.fit(clamp(w - this.bite(w), w * .4, w * solid), min(this.stem, w * STEMS / 2)), w); }
   foot(solid: number) { const { h } = this, D = lerp(max(this.bite(), h * .56), this.bite(), this.s.moons); return this.fit(clamp(h - D, h * .3, h * solid), min(this.bar, h * .4)); }
 
   /** An L or T with a neighbour in its lap: the width it keeps for itself, and how far the neighbour has moved in. */

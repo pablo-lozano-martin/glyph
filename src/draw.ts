@@ -34,7 +34,7 @@ function outline(k: Stroke, m: Metrics, s: Style, all: Stroke[], curve: number, 
   const D = Array.from({ length: N }, (_, i) => { const a = P[i], b = P[(i + 1) % n], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
 
   // Joints: overlap by a pixel, or stop a hairline short.
-  const bury = k.bury ?? 0, length0 = hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]), seam = k.joined ? 0 : m.seam * (n === 2 && k.from === 'butt' && k.to === 'butt' ? near('joint', length0 > 5 * m.gap ? 1 : 0) : 1);
+  const bury = k.bury ?? 0, length0 = hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]), seam = k.joined ? 0 : m.seam * (n === 2 && k.from === 'butt' && k.to === 'butt' ? near('joint', length0 > max(5 * m.gap, 1.6 * k.widths[0]) ? 1 : 0) : 1);
   const step = lerp(-bury, m.gap, ease(seam, .05, .4)), part = step > 0 ? crisp(step, m.gap * .8, m.fine) : 0, shift = part > 0 ? min(part, length0 / 2) : min(step, 0) - 1;
   if (!closed) {
     if (k.from === 'butt') { P[0][0] += D[0][0] * shift; P[0][1] += D[0][1] * shift; }
@@ -236,7 +236,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, box: Rect, man
     const sun = clamp(c.sun ?? 0);
     if (sun > 0) { own.round = lerp(own.round, 1, sun); own.leaf *= 1 - sun; add(discs, palette.accent, [{ x: x + w / 2, y: y + h / 2, r: min(w, h) / 2 * sun }]); }
     if (sun > .995) continue;
-    const cx: Context = { gap, unit, fine, near, square: look.corner > 4 };
+    const cx: Context = { gap, unit, fine, near, fit: c.fit, square: look.corner > 4 };
     if (c.hole) cx.hole = { x: c.hole.x * S - c.x * S, y: c.hole.y * S - c.y * S, w: c.hole.w * S, h: c.hole.h * S };
     shape(c.ch, w, h, own, cx).forEach((drawing, part) => {
       const { y: dy, strokes, discs: moons, metrics: m, style: s } = drawing;

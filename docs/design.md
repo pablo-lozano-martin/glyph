@@ -23,7 +23,8 @@ Legibility sits in the middle: readable most of the time, more art than text at 
 
 ## How
 - `style.ts` places the letter families on the left disc: solid at the top, massive stems on the right, light at the bottom, massive bars
-  on the left. Each letter takes its weights from one family and changes over at its own moment, so contrast is never averaged away.
+  on the left. Weights come whole from one family, so contrast is never averaged away. Letters cross to the next one at their own
+  pace, but at rest they are all of the same: stems and bars match.
 - `look.ts` places the looks on the right disc: composition, motifs beside the letters, corners and fade. `aside.ts` makes room for the motifs.
 - `motif.ts` holds the one curve that turns discs into squares and round corners into square ones.
 - `layout.ts` turns letters and composition into cells that tile the block exactly. Words are units. Text is a ribbon and row breaks are
@@ -32,6 +33,7 @@ Legibility sits in the middle: readable most of the time, more art than text at 
 - `grid.ts` takes the piece at rest and puts it on one grid: the width of the black (as wide as the smallest letter can take inside), how many
   motifs there are so that rows and motifs share their ends, rows as tall as each other or clearly not, words that read the same both ways,
   twins as wide as each other, and an L or a T as thick as its style asks around the letters it holds.
+  Letters as tall as each other share one stem and one bar, as thick as the narrowest of them can take, or are clearly apart. An I is as wide as that stem.
   It gives each letter a distance to move, eased like everything else.
 - `magic.ts` holds the rules nobody sees: which letters may fade (long flat arms of the letters that lead, never a leg), and when a text has them.
   `layout.ts` says when an O may turn into a full disc: a square cell, with neighbours that keep their shape.

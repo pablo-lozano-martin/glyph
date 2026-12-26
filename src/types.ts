@@ -39,6 +39,8 @@ export interface Cell extends Rect {
   ch: string;
   /** Space reserved for the letter nested in an L or T. The host draws around it. */
   hole?: Rect;
+  /** Share of the thickness of its stems and of its bars that it keeps, to match the letters as tall as itself. */
+  fit?: readonly [stem: number, bar: number];
   /** 0 a letter, 1 a full disc in its place. */
   sun?: number;
 }

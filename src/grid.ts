@@ -1,7 +1,7 @@
 // One grid for the whole piece. Black is a single line everywhere, rows end where motifs end, and two seams that nearly meet do meet.
 // It works on the piece at rest and tells each letter how far to move, so whatever moves keeps moving smoothly.
 import { base, mirrored } from './magic.ts';
-import { lap } from './letters.ts';
+import { lap, room } from './letters.ts';
 import { Spring } from './spring.ts';
 import type { Aside, Cell, Rect, Scene, Style } from './types.ts';
 
@@ -137,6 +137,37 @@ function tuck(pieces: Piece[], style: Style, gap: number): void {
   }
 }
 
+/** The least a letter keeps of its own thickness to be like the others. */
+const LEAST = .7;
+/** The stem and the bar a style asks of a letter. */
+const wish = (style: Style, h: number, unit: number): [stem: number, bar: number] => { const T = style.weight * Math.sqrt(h * unit); return [T * style.stem, T * style.bar]; };
+/** Letters as tall as each other have the same stems and the same bars, as thick as the one with the least room can take, or clearly not. */
+function even(cells: Cell[], style: Style, unit = grain(cells)): Cell[] {
+  const fit = cells.map(() => [1, 1] as [number, number]);
+  const able = cells.map(c => { const want = wish(style, c.h, unit), has = room(base(c.ch), c.w, c.h); return c.hole || c.sun ? [1, 1] : want.map((v, k) => min(1, has[k] / v)); });
+  const tall = cells.map((_, i) => i).sort((a, b) => cells[a].h - cells[b].h);
+  for (let i = 0, j = 0; i < tall.length; i = j) {
+    while (j < tall.length && cells[tall[j]].h < 1.12 * cells[tall[i]].h) j++;
+    for (const k of [0, 1]) {
+      let least = 0;
+      // An I is all stem, whatever its width: it says nothing, and goes with the thickest.
+      const like = tall.slice(i, j), rest = like.filter(n => cells[n].ch !== 'I').sort((a, b) => able[a][k] - able[b][k]);
+      for (const n of rest) { if (able[n][k] * LEAST > least) least = able[n][k]; fit[n][k] = least; }
+      for (const n of like) if (cells[n].ch === 'I') fit[n][k] = least || 1;
+    }
+  }
+  return cells.map((c, i) => ({ ...c, fit: fit[i] }));
+}
+
+/** Gives a letter of a row another width. The others share what is left as they did. Not if it would change them too much. */
+function resize(row: Piece[], one: Piece, to: number): boolean {
+  const wide = one.own[2] - one.own[0], rest = row.reduce((a, p) => a + p.own[2] - p.own[0], 0) - wide, k = (rest + wide - to) / rest;
+  if (!(k > .5 && k < 2)) return false;
+  let x = row[0].own[0], end = x;
+  row.forEach((p, j) => { const from = p.own[0], w = p.own[2] - from; x += j ? from - end : 0; end = p.own[2]; p.own[0] = x; x += p === one ? to : w * k; p.own[2] = x; });
+  return true;
+}
+
 /** Letters in plain rows, side by side. */
 function rows(pieces: Piece[]): Piece[][] {
   const out: Piece[][] = [];
@@ -150,8 +181,8 @@ function rows(pieces: Piece[]): Piece[][] {
 interface Snapped { cells: Cell[]; count: number }
 
 /** The same piece on its grid. `count` is how many motifs stand along the letters. */
-function snap({ cells, height, gap }: Scene, aside: Omit<Aside, 'amount'> | undefined, style?: Style, was?: number): Snapped {
-  const pieces: Piece[] = cells.map(cell => ({ cell, own: box(cell), ...cell.hole && { hole: box(cell.hole) } }));
+function snap({ cells: loose, height, gap }: Scene, aside: Omit<Aside, 'amount'> | undefined, style?: Style, was?: number): Snapped {
+  const pieces: Piece[] = loose.map(cell => ({ cell, own: box(cell), ...cell.hole && { hole: box(cell.hole) } }));
   const beside = aside?.side === 'left' || aside?.side === 'right', along = aside ? beside ? aside.rows : aside.cols : 1;
   let count = along;
   if (style) tuck(pieces, style, gap);
@@ -179,14 +210,15 @@ function snap({ cells, height, gap }: Scene, aside: Omit<Aside, 'amount'> | unde
       const a = row[i - 1].own, b = row[i].own, by = (b[2] - b[0] - a[2] + a[0]) / 2;
       a[2] += by; b[0] += by;
     }
-    // A full disc is as wide as tall. The others share what is left as they did.
-    const i = row.findIndex(p => p.cell.sun);
-    if (i < 0) continue;
-    const { own, cell } = row[i], d = own[3] - own[1], wide = own[2] - own[0], rest = row.reduce((a, p) => a + p.own[2] - p.own[0], 0) - wide, k = (rest + wide - d) / rest;
-    if (!(k > .5 && k < 2)) continue;
-    let x = row[0].own[0], end = x;
-    row.forEach((p, j) => { const from = p.own[0], w = p.own[2] - from; x += j ? from - end : 0; end = p.own[2]; p.own[0] = x; x += j === i ? d : w * k; p.own[2] = x; });
-    locked.add(cell);
+    // An I is all stem: as wide as those of the others, when it nearly is.
+    if (style && style.open === 1 && !style.heft && row.some(p => p.cell.ch === 'I') && row.some(p => p.cell.ch !== 'I')) {
+      const now = pieces.map(p => ({ ...p.cell, ...rect(p.own) })), unit = grain(now), tall = row[0].own[3] - row[0].own[1];
+      const thick = wish(style, tall, unit)[0] * even(now, style, unit)[pieces.findIndex(p => row.includes(p) && p.cell.ch === 'I')].fit![0];
+      for (const p of row) { const w = p.own[2] - p.own[0]; if (p.cell.ch === 'I' && w > .55 * thick && w < 1.8 * thick) resize(row, p, thick); }
+    }
+    // A full disc is as wide as tall.
+    const sun = row.find(p => p.cell.sun);
+    if (sun && resize(row, sun, sun.own[3] - sun.own[1])) locked.add(sun.cell);
   }
 
   const upright = seams(pieces, 0, 1, gap);
@@ -196,12 +228,13 @@ function snap({ cells, height, gap }: Scene, aside: Omit<Aside, 'amount'> | unde
   } else for (const s of upright) if (s.edges.some(e => locked.has(e.cell))) s.set = true;
   meet(upright, max(2.4 * gap, .034));
   move(upright);
-  return { count, cells: pieces.map(({ cell, own, hole }) => ({ ...cell, ...rect(own), ...hole && { hole: rect(hole) } })) };
+  const cells = pieces.map(({ cell, own, hole }) => ({ ...cell, ...rect(own), ...hole && { hole: rect(hole) } }));
+  return { count, cells: style ? even(cells, style) : cells };
 }
 
 /** The widest line that suits a letter, over its height and over its width. */
 const LOW = .09, SLIM = .15;
-const NONE = [0, 0, 0, 0, 0, 0, 0, 0];
+const NONE = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], FULL = [1, 1] as const;
 
 /** The grid in motion: what each letter moves to be on it, and how many motifs there are. */
 export class Grid {
@@ -229,7 +262,7 @@ export class Grid {
     this.cells = cells;
     const to = new Map<number, number[]>();
     cells.forEach((c, i) => {
-      const from = rest.cells[i], a = [...box(from), ...from.hole ? box(from.hole) : NONE.slice(4)], b = [...box(c), ...c.hole ? box(c.hole) : NONE.slice(4)];
+      const from = rest.cells[i], a = [...box(from), ...from.hole ? box(from.hole) : NONE.slice(0, 4), ...FULL], b = [...box(c), ...c.hole ? box(c.hole) : NONE.slice(0, 4), ...c.fit ?? FULL];
       to.set(c.id, b.map((v, k) => v - a[k]));
     });
     for (const [id, move] of to) {
@@ -247,7 +280,7 @@ export class Grid {
     const shift = (r: Rect, by: number[]) => rect(box(r).map((v, k) => v + by[k]) as Box);
     return { ...scene, cells: scene.cells.map(c => {
       const own = this.moves.get(c.id)?.map(s => s.value);
-      return own ? { ...c, ...shift(c, own), ...c.hole && { hole: shift(c.hole, own.slice(4)) } } : c;
+      return own ? { ...c, ...shift(c, own), fit: [1 + own[8], 1 + own[9]] as const, ...c.hole && { hole: shift(c.hole, own.slice(4)) } } : c;
     }) };
   }
 

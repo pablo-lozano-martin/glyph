@@ -49,18 +49,17 @@ export const ANCHORS: Anchor[] = [
 
 /** What a letter takes from a single family: half a feature looks like dirt, and between massive and thin there is only dull. */
 const WHOLE = ['weight', 'bar', 'stem', 'heft', 'far', 'open', 'scoop', 'leaf', 'cusp', 'crescent', 'seam', 'moons', 'eyes'] as const satisfies readonly (keyof Form)[];
-/** How far from its neighbours a letter crosses into the next family, so that a piece turns letter by letter. */
-const STRAY = .012;
 /** Width of the blend between two families. */
 const REACH = .045;
-const PACE = 11;
+/** Letters cross into the next family one after another. They all arrive: a piece at rest is of one family, so its stems and bars match. */
+const PACE = [11, 8.5, 13, 9.5, 7.5, 12, 10] as const;
 
 const inside = (x: number, y: number): [number, number] => { const r = Math.max(1, Math.hypot(x, y)); return [x / r, y / r]; };
 const away = (x: number, y: number) => ANCHORS.map(a => (x - a.x) ** 2 + (y - a.y) ** 2);
 
-/** The family at a point of the map, or the one a letter belongs to there. */
-function family(x: number, y: number, id?: number): Form {
-  const [u, v] = inside(x, y), d = id === undefined ? away(u, v) : away(u + STRAY * Math.cos(id * 2.4), v + STRAY * Math.sin(id * 2.4));
+/** The family at a point of the map. */
+function family(x: number, y: number): Form {
+  const d = away(...inside(x, y));
   return ANCHORS[d.indexOf(Math.min(...d))].form;
 }
 
@@ -75,13 +74,15 @@ export class Manner {
 
   /** Advances `dt` seconds towards a point of the map. The same point always rests the same. Returns whether anything still moves. */
   step(letters: readonly Letter[], x: number, y: number, dt: number, still: boolean): boolean {
-    this.style = styleAt(x, y); this.still = still;
+    this.still = still;
     const here = new Set(letters.map(l => l.id));
     for (const id of this.own.keys()) if (!here.has(id)) this.own.delete(id);
-    const seen = new Map<string, number>();
+    const seen = new Map<string, number>(), form = family(x, y);
+    this.style = styleAt(x, y);
+    for (const k of WHOLE) this.style[k] = form[k];
     for (const { id, ch, presence } of letters) {
       // A repeated one puts its mass elsewhere, so that it is not a copy.
-      const form = family(x, y, id), times = seen.get(ch) ?? 0, again = times % 2;
+      const times = seen.get(ch) ?? 0, again = times % 2;
       const own: Partial<Form> = { ...again && { far: 1 - form.far } };
       for (const k of WHOLE) this.near(id, k, own[k] ?? form[k]);
       this.near(id, 'again', again);
@@ -98,7 +99,7 @@ export class Manner {
     let own = this.own.get(id);
     if (!own) this.own.set(id, own = new Map());
     let s = own.get(key);
-    if (!s) own.set(key, s = new Spring(to ?? 0, PACE));
+    if (!s) own.set(key, s = new Spring(to ?? 0, PACE[Math.abs(id) % PACE.length]));
     if (to !== undefined && s.target !== to) { s.target = to; if (this.still) s.settle(); else this.awake = true; }
     return s.value;
   }
