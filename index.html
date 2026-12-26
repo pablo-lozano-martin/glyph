@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000" />
+    <meta name="description" content="Type anything. It becomes a poster." />
+    <title>glyph</title>
+    <link rel="canonical" href="https://glyph.pablozano.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="glyph" />
+    <meta property="og:description" content="Type anything. It becomes a poster." />
+    <meta property="og:url" content="https://glyph.pablozano.com/" />
+    <meta property="og:image" content="https://glyph.pablozano.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The word glyph drawn as a poster" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:creator" content="@sweetslop" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <canvas id="art" aria-hidden="true"></canvas>
+    <textarea aria-label="Your text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"></textarea>
+
+    <button id="dice" class="tool" type="button" aria-label="Random combination">
+      <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="3.5" y="3.5" width="15" height="15" rx="3" /><g></g></svg>
+    </button>
+    <div class="knob" id="form" role="slider" tabindex="0" aria-label="Letterform" aria-valuemin="-100" aria-valuemax="100"><canvas></canvas><b></b></div>
+    <div class="knob" id="look" role="slider" tabindex="0" aria-label="Colour and composition" aria-valuemin="-100" aria-valuemax="100"><canvas></canvas><b></b></div>
+    <button id="save" class="tool" type="button" aria-label="Save as PNG">
+      <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3v11M6.5 9.5 11 14l4.5-4.5M4 18.5h14" /></svg>
+    </button>
+
+    <a id="by" href="https://x.com/sweetslop" target="_blank" rel="noopener">made by @sweetslop</a>
+  </body>
+</html>
