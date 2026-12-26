@@ -11,6 +11,7 @@ Two round controls shape it. The left one changes the letters: style, weight and
 - Throw the die for something else.
 - Save the piece as a transparent PNG with the arrow, or Cmd/Ctrl+S.
 - The address holds the whole piece, so a link brings it back.
+- Moving it makes soft bubbling sounds. The tiny speaker in the corner turns them off.
 
 ## Run
 

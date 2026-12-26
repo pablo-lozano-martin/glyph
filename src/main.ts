@@ -7,6 +7,7 @@ import { Dresser } from './look.ts';
 import { fades, fading as choose } from './magic.ts';
 import { Pad } from './pad.ts';
 import { Dye } from './palette.ts';
+import { key, Score, Sound } from './sound.ts';
 import { Spring } from './spring.ts';
 import { Manner } from './style.ts';
 import { Text } from './text.ts';
@@ -15,7 +16,7 @@ import type { Rect, Scene } from './types.ts';
 const find = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = find<HTMLCanvasElement>('#art'), ctx = canvas.getContext('2d')!;
 const field = find<HTMLTextAreaElement>('textarea');
-const save = find<HTMLButtonElement>('#save'), dice = find<HTMLButtonElement>('#dice');
+const save = find<HTMLButtonElement>('#save'), dice = find<HTMLButtonElement>('#dice'), hush = find<HTMLButtonElement>('#sound');
 const still = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer: coarse)');
 
 // ---- state, kept in the address so that a link brings the same piece back
@@ -152,6 +153,18 @@ dice.addEventListener('click', e => {
   back(e);
 });
 
+// ---- sound, on unless it was turned off here before
+const kept = { get: () => { try { return localStorage.getItem('sound'); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem('sound', v); } catch { /* private window */ } } };
+const sound = new Sound(kept.get() !== 'off'), score = new Score();
+const showSound = () => hush.setAttribute('aria-pressed', `${sound.audible}`);
+showSound();
+hush.addEventListener('click', e => {
+  sound.audible = !sound.audible;
+  kept.set(sound.audible ? 'on' : 'off');
+  showSound();
+  back(e);
+});
+
 /** Puts the piece at rest on its grid and picks the letters that fade in it. */
 function settle(dt: number, quiet: boolean): boolean {
   const { compose, aside, fade } = dresser.now, moving = grid.step(line => flow.rest(text.lasting, compose, line), manner.style, aside, dt, quiet);
@@ -174,6 +187,8 @@ function tick(now: number): void {
   const moving = [form.step(dt, quiet), colour.step(dt, quiet), text.step(dt, quiet), dresser.step(colour.x.value, colour.y.value, dt, quiet, { fades: fades(text.lasting), sunny: flow.sunny, fading: fading.size > 0, count: text.lasting.filter(l => l.ch !== ' ').length }), dye.step(colour.x.value, colour.y.value, dt, quiet),
     manner.step(text.letters, form.x.value, form.y.value, dt, quiet), flow.step(text.letters, dresser.now.compose, dt, quiet), settle(dt, quiet), ...[caret.x, caret.y, caret.h].map(s => s.step(dt))].some(Boolean);
   paint(now);
+  const heard = score.step([form.x.value, form.y.value], [colour.x.value, colour.y.value], scene!.marks, dt);
+  sound.play(heard.bubbles, moving ? heard.air : 0);
   // The caret breathes on an empty page, and otherwise only moves when it fades. Until then there is nothing to draw.
   const left = WRITING - (now - caret.since), breathes = !text.settled.length && !quiet;
   if (moving || manner.awake || breathes || left > 0 && left <= FADE) return void requestAnimationFrame(tick);
@@ -183,9 +198,10 @@ function tick(now: number): void {
 
 // ---- writing
 field.addEventListener('input', () => {
-  const { value, selectionEnd: at } = field, plain = value.replace(/[\r\n\t]/g, ' ');
+  const { value, selectionEnd: at } = field, plain = value.replace(/[\r\n\t]/g, ' '), was = text.lasting.length;
   write(plain);
   if (plain !== value) field.setSelectionRange(at, at);
+  sound.play([key(text.lasting.length >= was, at / field.maxLength)]);
   touchCaret();
   change();
 });

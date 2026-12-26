@@ -40,6 +40,8 @@ Legibility sits in the middle: readable most of the time, more art than text at 
 - `letters.ts` describes each letter as a few strokes with bends that stretch into a cell. `draw.ts` paints them on canvas.
 - `palette.ts` places the palettes on the right disc: one ruling ink and one loud partner, some inks as gradients. Almost everywhere there
   is a single palette, and `Dye` crosses to the next one in OKLCH, by hue, without going grey. The ground is always black.
+- `sound.ts` is heard while the piece moves: a bubble every so far along a dial, a chord when motifs open, and air that swells with the speed.
+  Always low, soft and in one scale. It is made with Web Audio, without files, and the audio device sleeps when nothing sounds.
 - `dial.ts` draws the pattern of each dial. It shows what every direction does.
 - Saving (the mark, or Cmd/Ctrl+S) redraws the piece alone at 4096 px on a transparent PNG. So `draw.ts` never paints with black:
   every gap is a real one.
