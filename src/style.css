@@ -113,10 +113,19 @@ textarea::selection { background: none; }
 #sound[aria-pressed=true] .off, #sound[aria-pressed=false] .on { display: none; }
 #dice g { fill: currentColor; stroke: none; }
 #by {
-  position: absolute; left: 50vw; top: var(--by-y); transform: translate(-50%, -50%); padding: 16px 8px; white-space: nowrap;
-  font: 12px/1 ui-monospace, Menlo, monospace; color: var(--ink); opacity: .55; text-decoration: none;
+  position: absolute; left: 50vw; top: var(--by-y); transform: translate(-50%, -50%); display: flex; white-space: nowrap;
+  font: 12px/1 ui-monospace, Menlo, monospace; color: var(--ink);
 }
-#by:hover { opacity: 1; }
-#by:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; opacity: 1; }
+#by a { padding: 16px 0; color: inherit; opacity: .55; text-decoration: none; }
+#by a + a::before { content: '-'; padding: 0 1ch; }
+#by a:hover { opacity: 1; }
+#by a:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; opacity: 1; }
+/* One above the other between the die and the arrow. */
+@media (max-width: 559.98px) {
+  #by { flex-direction: column; align-items: center; }
+  #by a { padding: 5px 0; }
+  #by a + a::before { content: none; }
+}
+@media (max-width: 340px) { #by { font-size: 10px; } }
 
 @media (prefers-reduced-motion: reduce) { .tool { transition: none; } }
