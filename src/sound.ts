@@ -52,7 +52,14 @@ export class Score {
 export const key = (comes: boolean, at: number): Bubble =>
   ({ after: 0, pitch: note(5 + round(at * 6)), pan: (at - .5) * .8, gain: comes ? .08 : .035, up: comes ? .4 : -.4, long: comes ? 1 : .7 });
 
-const LEVEL = .75, QUIET = 4000;
+/** The first letters taking their places: one run up the scale, from left to right, and a low one to land on. */
+export function arrival(letters: number): Bubble[] {
+  const n = min(9, letters), each = min(.055, .36 / n);
+  return [...Array.from({ length: n }, (_, i) => ({ ...key(true, 0), after: i * each, pitch: note(3 + i), pan: ((i + .5) / n - .5) * .9, gain: .07 })),
+    ...n ? [{ after: n * each, pitch: note(0), pan: 0, gain: .1, up: .5, long: 1.2 }] : []];
+}
+
+const LEVEL = .675, QUIET = 4000;
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -77,6 +84,13 @@ export class Sound {
     if (on) { this.wake(); this.play([key(true, .5)]); }
   }
 
+  /** Plays as the page opens, where the browser lets a page be heard before it is touched. Otherwise never: late, it would match nothing. */
+  open(bubbles: readonly Bubble[]): void {
+    this.wake();
+    const from = performance.now();
+    this.ctx?.resume().then(() => { if (performance.now() - from < 250) this.play(bubbles); }, () => {});
+  }
+
   play(bubbles: readonly Bubble[], air = 0): void {
     const ctx = this.ctx;
     if (!this.on || !ctx || !bubbles.length && air < .02 && !this.air) return;
@@ -87,7 +101,7 @@ export class Sound {
     if (goal === this.air || goal && abs(goal - this.air) < .02) return;
     const slow = goal > this.air ? .14 : .22; // it swells with the gust and dies away after it
     this.air = goal;
-    this.wind.gain.setTargetAtTime(goal ** 1.3 * .13, ctx.currentTime, slow);
+    this.wind.gain.setTargetAtTime(goal ** 1.3 * .065, ctx.currentTime, slow);
     this.wind.tone.setTargetAtTime(210 + 780 * goal, ctx.currentTime, slow);
   }
 

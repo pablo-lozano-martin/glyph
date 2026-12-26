@@ -7,7 +7,7 @@ import { Dresser } from './look.ts';
 import { fades, fading as choose } from './magic.ts';
 import { Pad } from './pad.ts';
 import { Dye } from './palette.ts';
-import { key, Score, Sound } from './sound.ts';
+import { arrival, key, Score, Sound } from './sound.ts';
 import { Spring } from './spring.ts';
 import { Manner } from './style.ts';
 import { Text } from './text.ts';
@@ -172,7 +172,7 @@ function settle(dt: number, quiet: boolean): boolean {
   return moving;
 }
 
-let running = false, last = 0, nap = 0;
+let running = false, opening = true, last = 0, nap = 0;
 function wake(): void {
   if (running) return;
   running = true;
@@ -187,6 +187,7 @@ function tick(now: number): void {
   const moving = [form.step(dt, quiet), colour.step(dt, quiet), text.step(dt, quiet), dresser.step(colour.x.value, colour.y.value, dt, quiet, { fades: fades(text.lasting), sunny: flow.sunny, fading: fading.size > 0, count: text.lasting.filter(l => l.ch !== ' ').length }), dye.step(colour.x.value, colour.y.value, dt, quiet),
     manner.step(text.letters, form.x.value, form.y.value, dt, quiet), flow.step(text.letters, dresser.now.compose, dt, quiet), settle(dt, quiet), ...[caret.x, caret.y, caret.h].map(s => s.step(dt))].some(Boolean);
   paint(now);
+  if (opening) { opening = false; if (!quiet) sound.open(arrival(text.lasting.filter(l => l.ch !== ' ').length)); }
   const heard = score.step([form.x.value, form.y.value], [colour.x.value, colour.y.value], scene!.marks, dt);
   sound.play(heard.bubbles, moving ? heard.air : 0);
   // The caret breathes on an empty page, and otherwise only moves when it fades. Until then there is nothing to draw.

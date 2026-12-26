@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Score, key, note } from '../src/sound.ts';
+import { Score, arrival, key, note } from '../src/sound.ts';
 
 const dots = (n, r) => Array.from({ length: n }, (_, i) => ({ x: (i + .5) / n, y: 0, r, t: 0 }));
 /** Moves both dots along a line of that length in a second. */
@@ -33,8 +33,13 @@ test('the motifs sound once when they open and once when they close', () => {
   assert.deepEqual([0, .005, .03, .06, .015, .03, .004, 0].map(still), [0, 0, 10, 0, 0, 0, 1, 0]);
 });
 
+test('the opening is over with the movement, however long the text', () => {
+  assert.deepEqual(arrival(0), []);
+  for (let n = 1; n <= 40; n++) assert.ok(arrival(n).at(-1).after < .5 && arrival(n).length <= 10);
+});
+
 test('everything is soft and low, and the air stays between nothing and a gust', () => {
-  const score = new Score(), heard = [...sweep(score, 2, 60), ...sweep(score, 2, 5, dots(1, .2))], all = [...heard.flatMap(h => h.bubbles), key(true, 0), key(true, 1), key(false, 1)];
+  const score = new Score(), heard = [...sweep(score, 2, 60), ...sweep(score, 2, 5, dots(1, .2))], all = [...heard.flatMap(h => h.bubbles), key(true, 0), key(true, 1), key(false, 1), ...arrival(5), ...arrival(40)];
   for (const b of all) assert.ok(b.pitch > 90 && b.pitch < 800 && b.gain > 0 && b.gain <= .16 && Math.abs(b.pan) <= 1, JSON.stringify(b));
   for (const { air } of heard) assert.ok(air >= 0 && air <= 1);
   assert.equal(note(5), 2 * note(0));
